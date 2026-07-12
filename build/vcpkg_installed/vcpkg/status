@@ -19,7 +19,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: b08e9f99ad03d028fe5a3d2d769b69cd70d3733f4b6d58acbee1b24e8173c290
 Description: public domain header-only libraries
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: qoi
 Version: 2025-05-09
@@ -27,7 +27,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: 085b0bd7e2b9fd29e625e511f282e51ae2e3a8d7ce2b3419cc1e63462a33ce02
 Description: The Quite OK Image Format for fast, lossless image compression
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: nanosvg
 Version: 2023-12-29
@@ -36,7 +36,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: 7e6574549d91bfcba90c40d820529c89d7dddb3ac17e52928e21e8baefbb1a8a
 Description: NanoSVG is a simple stupid single-header-file SVG parser. It is accompanied by a simple SVG rasterizer.
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: mmx
 Version: 2025-03-19
@@ -44,7 +44,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: 7c3dcd84eb5d0900b51919fae737e3497a62313695897bb1484993e1c3cc6e90
 Description: Single header libraries for C/C++
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: glfw3
 Version: 3.4
@@ -62,7 +62,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: e1557cfaea251a7991241b6d29c3e8c9d45853e2df860a60415ba157590983b8
 Description: Dirent is a C/C++ programming interface that allows programmers to retrieve information about files and directories under Linux/UNIX. This project provides Linux compatible Dirent interface for Microsoft Windows.
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: cgltf
 Version: 1.15
@@ -70,7 +70,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: 824a90f8dc14500ba07d12e6a71e08961cc0a7d40704345eb2495081efffc477
 Description: Single-file glTF 2.0 loader and writer written in C99
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: miniaudio
 Version: 0.11.25
@@ -78,7 +78,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: acde83037745858273fbb389c4f4f8457aee254e09984e1019f3b0672be4139c
 Description: Audio playback and capture library written in C, in a single source file
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: drlibs
 Version: 2026-03-03
@@ -86,7 +86,7 @@ Architecture: x64-windows
 Multi-Arch: same
 Abi: 478b7855b163cbf5181406b3fce0a658fbb68dbd8a093d61257cbbfd35347e9a
 Description: Single-file audio decoding libraries for C/C++
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: raylib
 Version: 6.0
@@ -96,7 +96,7 @@ Multi-Arch: same
 Abi: 3db10c92ba0f753c161564f1092a245f9d2e508650ee184a6f59eb6d9469fa13
 Description: A simple and easy-to-use library to enjoy videogames programming
 Default-Features: audio
-Status: install ok installed
+Status: purge ok not-installed
 
 Package: raylib
 Feature: audio
@@ -104,5 +104,73 @@ Depends: drlibs, miniaudio
 Architecture: x64-windows
 Multi-Arch: same
 Description: Build audio module
+Status: purge ok not-installed
+
+Package: egl-registry
+Version: 2025-05-27
+Architecture: x64-windows
+Multi-Arch: same
+Abi: 49728995817b0bb7e73f346a0338ec6199b1548e345c173348c8f96b83829fa6
+Description: EGL API and Extension Registry
+Status: install ok installed
+
+Package: opengl-registry
+Version: 2026-01-26
+Depends: egl-registry
+Architecture: x64-windows
+Multi-Arch: same
+Abi: 05b80bed8fc9434c4744eb05e28e39030f76edb9ff4495ef69e7f566dfdec7e3
+Description: OpenGL, OpenGL ES, and OpenGL ES-SC API and Extension Registry
+Status: install ok installed
+
+Package: glad
+Version: 0.1.36
+Depends: egl-registry, opengl-registry, vcpkg-cmake, vcpkg-cmake-config
+Architecture: x64-windows
+Multi-Arch: same
+Abi: f77471bd2a61db51facb441c7bdaea17b15f847eb7e1bb75a8ed49da6b1ddb23
+Description: Multi-Language Vulkan/GL/GLES/EGL/GLX/WGL Loader-Generator based on the official specs.
+Default-Features: loader
+Status: install ok installed
+
+Package: glad
+Feature: loader
+Architecture: x64-windows
+Multi-Arch: same
+Description: Generate loader logic.
+Status: install ok installed
+
+Package: glm
+Version: 1.0.3
+Depends: vcpkg-cmake, vcpkg-cmake-config
+Architecture: x64-windows
+Multi-Arch: same
+Abi: 7fba58964af53a12b98704eef32b65b9d13ca8f66733d8aed806e72f0e7ab9bd
+Description: OpenGL Mathematics (GLM)
+Status: install ok installed
+
+Package: imgui
+Version: 1.92.8
+Port-Version: 1
+Depends: vcpkg-cmake, vcpkg-cmake-config
+Architecture: x64-windows
+Multi-Arch: same
+Abi: e3306cfa3fc5be250e2486d7aff853ff44fd542cae40c269e82bbf39eb3f3486
+Description: Bloat-free Immediate Mode Graphical User interface for C++ with minimal dependencies.
+Status: install ok installed
+
+Package: imgui
+Feature: glfw-binding
+Depends: glfw3
+Architecture: x64-windows
+Multi-Arch: same
+Description: Make available GLFW binding
+Status: install ok installed
+
+Package: imgui
+Feature: opengl3-binding
+Architecture: x64-windows
+Multi-Arch: same
+Description: Make available OpenGL3/ES/ES2 (modern) binding
 Status: install ok installed
 

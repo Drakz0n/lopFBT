@@ -1,72 +1,95 @@
 Detecting compiler hash for triplet x64-windows...
 Compiler found: C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe
-The following packages will be built and installed:
-  * cgltf:x64-windows@1.15
-  * dirent:x64-windows@1.26
-  * drlibs:x64-windows@2026-03-03
-  * glfw3:x64-windows@3.4#1
-  * miniaudio:x64-windows@0.11.25
-  * mmx:x64-windows@2025-03-19
-  * nanosvg:x64-windows@2023-12-29
-  * qoi:x64-windows@2025-05-09
-    raylib[audio,core]:x64-windows@6.0
-  * stb:x64-windows@2024-07-29#1
+The following packages are already installed:
+    glfw3:x64-windows@3.4#1
   * vcpkg-cmake:x64-windows@2024-04-23
   * vcpkg-cmake-config:x64-windows@2024-05-23
+The following packages will be removed:
+    cgltf:x64-windows
+    dirent:x64-windows
+    drlibs:x64-windows
+    miniaudio:x64-windows
+    mmx:x64-windows
+    nanosvg:x64-windows
+    qoi:x64-windows
+    raylib:x64-windows
+    stb:x64-windows
+The following packages will be built and installed:
+  * egl-registry:x64-windows@2025-05-27
+    glad[core,loader]:x64-windows@0.1.36
+    glm:x64-windows@1.0.3
+    imgui[core,glfw-binding,opengl3-binding]:x64-windows@1.92.8#1
+  * opengl-registry:x64-windows@2026-01-26
 Additional packages (*) will be modified to complete this operation.
-Restored 12 package(s) from C:\Users\Dwagont\AppData\Local\vcpkg\archives in 114 ms. Use --debug to see more details.
-Installing 1/12 vcpkg-cmake-config:x64-windows@2024-05-23...
-vcpkg-cmake-config:x64-windows@2024-05-23 package ABI: dc18740266ad06fa9e6d80f4664dee257c62298f4620047abe3fb0631afab330
-Elapsed time to handle vcpkg-cmake-config:x64-windows: 40.9 ms
-Installing 2/12 vcpkg-cmake:x64-windows@2024-04-23...
-vcpkg-cmake:x64-windows@2024-04-23 package ABI: 3106802b58336b9f63912d77deb54e952432eae5d7fdff340315370d9086d5b1
-Elapsed time to handle vcpkg-cmake:x64-windows: 45.2 ms
-Installing 3/12 stb:x64-windows@2024-07-29#1...
-stb:x64-windows@2024-07-29#1 package ABI: b08e9f99ad03d028fe5a3d2d769b69cd70d3733f4b6d58acbee1b24e8173c290
-Elapsed time to handle stb:x64-windows: 156 ms
-Installing 4/12 qoi:x64-windows@2025-05-09...
-qoi:x64-windows@2025-05-09 package ABI: 085b0bd7e2b9fd29e625e511f282e51ae2e3a8d7ce2b3419cc1e63462a33ce02
-Elapsed time to handle qoi:x64-windows: 11.5 ms
-Installing 5/12 nanosvg:x64-windows@2023-12-29...
-nanosvg:x64-windows@2023-12-29 package ABI: 7e6574549d91bfcba90c40d820529c89d7dddb3ac17e52928e21e8baefbb1a8a
-Elapsed time to handle nanosvg:x64-windows: 48.9 ms
-Installing 6/12 mmx:x64-windows@2025-03-19...
-mmx:x64-windows@2025-03-19 package ABI: 7c3dcd84eb5d0900b51919fae737e3497a62313695897bb1484993e1c3cc6e90
-Elapsed time to handle mmx:x64-windows: 12.4 ms
-Installing 7/12 glfw3:x64-windows@3.4#1...
-glfw3:x64-windows@3.4#1 package ABI: 2a36e82eccaae633ca9f0b73d44d9d345ec9db08c3e0b3dc8f2d159dd84138c8
-Elapsed time to handle glfw3:x64-windows: 49 ms
-Installing 8/12 dirent:x64-windows@1.26...
-dirent:x64-windows@1.26 package ABI: e1557cfaea251a7991241b6d29c3e8c9d45853e2df860a60415ba157590983b8
-Elapsed time to handle dirent:x64-windows: 10.2 ms
-Installing 9/12 cgltf:x64-windows@1.15...
-cgltf:x64-windows@1.15 package ABI: 824a90f8dc14500ba07d12e6a71e08961cc0a7d40704345eb2495081efffc477
-Elapsed time to handle cgltf:x64-windows: 33.7 ms
-Installing 10/12 miniaudio:x64-windows@0.11.25...
-miniaudio:x64-windows@0.11.25 package ABI: acde83037745858273fbb389c4f4f8457aee254e09984e1019f3b0672be4139c
-Elapsed time to handle miniaudio:x64-windows: 9.6 ms
-Installing 11/12 drlibs:x64-windows@2026-03-03...
-drlibs:x64-windows@2026-03-03 package ABI: 478b7855b163cbf5181406b3fce0a658fbb68dbd8a093d61257cbbfd35347e9a
-Elapsed time to handle drlibs:x64-windows: 21.4 ms
-Installing 12/12 raylib[audio,core]:x64-windows@6.0...
-raylib[audio,core]:x64-windows@6.0 package ABI: 3db10c92ba0f753c161564f1092a245f9d2e508650ee184a6f59eb6d9469fa13
-Elapsed time to handle raylib:x64-windows: 47.3 ms
+Restored 5 package(s) from C:\Users\Dwagont\AppData\Local\vcpkg\archives in 451 ms. Use --debug to see more details.
+Removing 1/14 raylib:x64-windows
+Elapsed time to handle raylib:x64-windows: 8.86 ms
+Removing 2/14 drlibs:x64-windows
+Elapsed time to handle drlibs:x64-windows: 4.37 ms
+Removing 3/14 miniaudio:x64-windows
+Elapsed time to handle miniaudio:x64-windows: 2.89 ms
+Removing 4/14 cgltf:x64-windows
+Elapsed time to handle cgltf:x64-windows: 7.42 ms
+Removing 5/14 dirent:x64-windows
+Elapsed time to handle dirent:x64-windows: 4.06 ms
+Removing 6/14 mmx:x64-windows
+Elapsed time to handle mmx:x64-windows: 3.52 ms
+Removing 7/14 nanosvg:x64-windows
+Elapsed time to handle nanosvg:x64-windows: 3.79 ms
+Removing 8/14 qoi:x64-windows
+Elapsed time to handle qoi:x64-windows: 2.72 ms
+Removing 9/14 stb:x64-windows
+Elapsed time to handle stb:x64-windows: 7.84 ms
+Installing 10/14 egl-registry:x64-windows@2025-05-27...
+egl-registry:x64-windows@2025-05-27 package ABI: 49728995817b0bb7e73f346a0338ec6199b1548e345c173348c8f96b83829fa6
+Elapsed time to handle egl-registry:x64-windows: 16.6 ms
+Installing 11/14 opengl-registry:x64-windows@2026-01-26...
+opengl-registry:x64-windows@2026-01-26 package ABI: 05b80bed8fc9434c4744eb05e28e39030f76edb9ff4495ef69e7f566dfdec7e3
+Elapsed time to handle opengl-registry:x64-windows: 47.5 ms
+Installing 12/14 glad[core,loader]:x64-windows@0.1.36...
+glad[core,loader]:x64-windows@0.1.36 package ABI: f77471bd2a61db51facb441c7bdaea17b15f847eb7e1bb75a8ed49da6b1ddb23
+Elapsed time to handle glad:x64-windows: 48.5 ms
+Installing 13/14 glm:x64-windows@1.0.3...
+glm:x64-windows@1.0.3 package ABI: 7fba58964af53a12b98704eef32b65b9d13ca8f66733d8aed806e72f0e7ab9bd
+Elapsed time to handle glm:x64-windows: 441 ms
+Installing 14/14 imgui[core,glfw-binding,opengl3-binding]:x64-windows@1.92.8#1...
+imgui[core,glfw-binding,opengl3-binding]:x64-windows@1.92.8#1 package ABI: e3306cfa3fc5be250e2486d7aff853ff44fd542cae40c269e82bbf39eb3f3486
+Elapsed time to handle imgui:x64-windows: 73.5 ms
 Installed contents are licensed to you by owners. Microsoft is not responsible for, nor does it grant any licenses to, third-party packages.
 Some packages did not declare an SPDX license. Check the `copyright` file for each package for more information about their licensing.
 Packages installed in this vcpkg installation declare the following licenses:
-(MIT OR CC-PDDC)
-(Unlicense OR MIT-0)
+Apache-2.0
 MIT
-Zlib
-raylib provides CMake targets:
+glad provides CMake targets:
 
   # this is heuristically generated, and may not be correct
-  find_package(raylib CONFIG REQUIRED)
-  target_link_libraries(main PRIVATE raylib)
+  find_package(glad CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE glad::glad)
 
-raylib provides pkg-config modules:
+glfw3 provides CMake targets:
 
-  # A simple and easy-to-use library to enjoy videogames programming
-  raylib
+  # this is heuristically generated, and may not be correct
+  find_package(glfw3 CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE glfw)
 
-All requested installations completed successfully in: 494 ms
+glfw3 provides pkg-config modules:
+
+  # A multi-platform library for OpenGL, window and input
+  glfw3
+
+The package glm provides CMake targets:
+
+    find_package(glm CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE glm::glm)
+
+    # Or use the header-only version
+    find_package(glm CONFIG REQUIRED)
+    target_link_libraries(main PRIVATE glm::glm-header-only)
+
+imgui provides CMake targets:
+
+  # this is heuristically generated, and may not be correct
+  find_package(imgui CONFIG REQUIRED)
+  target_link_libraries(main PRIVATE imgui::imgui)
+
+All requested installations completed successfully in: 683 ms

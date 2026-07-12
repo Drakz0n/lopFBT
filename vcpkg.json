@@ -1,7 +1,14 @@
 {
     "name": "lopfbt",
-    "version-string": "0.1.0",
+    "version-string": "0.3.0",
     "dependencies": [
-      "raylib"
-    ]
-  }
+        "glfw3",
+        "glad",
+        "glm",
+        {
+            "name": "imgui",
+            "features": ["glfw-binding", "opengl3-binding"]
+        }
+    ],
+    "builtin-baseline": "97b19caab97ab0c8d36c93230046c8c45fcd41d0"
+}

@@ -1,0 +1,10 @@
+^C:\USERS\DWAGONT\LOPFBT\BUILD\CMAKEFILES\0D944216701CF0CA8738C686C1E2D8F2\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" -SC:/Users/Dwagont/lopFBT -BC:/Users/Dwagont/lopFBT/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file C:/Users/Dwagont/lopFBT/build/lopFBT.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
