@@ -197,9 +197,9 @@ in vec3 vC;out vec4 fC;void main(){fC=vec4(vC,1);})";
         // Pelvis bar
         DrwCyl(vp,lhip,rhip,.6f,.6f,.6f);
 
-        // Left leg
+        // Left leg (thigh → shin IK chain)
         DrwSph(vp,lhip,.8f,.8f,1); DrwCyl(vp,lhip,lknee.pos,.3f,.8f,.3f); DrwSph(vp,lknee.pos,1,1,0); DrwCyl(vp,lknee.pos,lankle.pos,.3f,.5f,.9f); DrwSph(vp,lankle.pos,0,1,1);
-        // Right leg
+        // Right leg (thigh → shin IK chain)
         DrwSph(vp,rhip,.8f,.8f,1); DrwCyl(vp,rhip,rknee.pos,.3f,.8f,.3f); DrwSph(vp,rknee.pos,1,1,0); DrwCyl(vp,rknee.pos,rankle.pos,.3f,.5f,.9f); DrwSph(vp,rankle.pos,0,1,1);
 
         // Virtual phones at each joint (offset slightly)
