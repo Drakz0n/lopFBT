@@ -23,22 +23,27 @@
 
 static constexpr float PI = 3.14159265358f;
 static constexpr int WIN_W=1280,WIN_H=720;
-static constexpr float HIP_W=0.18f;  // half-hip offset (m)
+static constexpr float HIP_W=0.18f;
 static constexpr float TH_L=0.45f, SH_L=0.40f;
 
 // Camera
 static glm::vec3 camT{0,0.9f,0}; static float camD=4.5f,camY=-30,camP=10;
 static bool md=false; static double lmx,lmy;
 
-// ─── 5-device axis remapping [dev][axis] ────────────────────────────────────
+// ─── 5-device axis remapping ────────────────────────────────────────────────
 static int src[5][3]={{0,1,2},{0,1,2},{0,1,2},{0,1,2},{0,1,2}};
 static int sgn[5][3]={{1,1,1},{1,1,1},{1,1,1},{1,1,1},{1,1,1}};
 static const char* kSrc[]={"qX","qY","qZ"},*kSgn[]={"+1","-1"};
 static glm::quat calOff[5]={glm::quat(1,0,0,0),glm::quat(1,0,0,0),glm::quat(1,0,0,0),glm::quat(1,0,0,0),glm::quat(1,0,0,0)};
 static const char* devNames[]={"Hips","LThigh","RThigh","LShin","RShin"};
 
-static float rawQ[5][4];  // last known raw quaternion per device (for virtual phone)
+static float rawQ[5][4];
 static bool hasData[5]={false};
+
+// ─── 3D click selection state ──────────────────────────────────────────────
+static int selDev = -1;                        // currently selected device (-1=none)
+static glm::vec3 phoneWorldPos[5];            // last-frame world positions of phones
+static glm::quat phoneWorldQuat[5];           // last-frame rotation of phones
 
 static glm::quat BuildQuat(int d,float rx,float ry,float rz,float rw){
     float m=sqrtf(rx*rx+ry*ry+rz*rz+rw*rw);if(m>1e-4f){rx/=m;ry/=m;rz/=m;rw/=m;}else{rx=ry=rz=0;rw=1;}
@@ -48,8 +53,8 @@ static glm::quat BuildQuat(int d,float rx,float ry,float rz,float rw){
 }
 
 // OpenGL
-static GLuint gridVAO,gridVBO, axisVAO,axisVBO, sphVAO,sphVBO,sphEBO, cylVAO,cylVBO,cylEBO, phoneVAO,phoneVBO,phoneEBO, shaderP;
-static int gridC,axisC,sphIC,cylIC,phoneIC;
+static GLuint gridVAO,gridVBO, axisVAO,axisVBO, sphVAO,sphVBO,sphEBO, cylVAO,cylVBO,cylEBO, phoneVAO,phoneVBO,phoneEBO, notchVAO,notchVBO,notchEBO, shaderP;
+static int gridC,axisC,sphIC,cylIC,phoneIC,notchIC;
 
 struct V{float x,y,z,r,g,b;};
 
@@ -76,15 +81,20 @@ static void BuildCyl(float h,float r,int sec,std::vector<V>&v,std::vector<unsign
     for(int jj=0;jj<sec;++jj){i.insert(i.end(),{0u,unsigned(tr+jj+1),unsigned(tr+jj)});i.insert(i.end(),{1u,unsigned(br+jj),unsigned(br+jj+1)});}
 }
 
-// Virtual phone box (colored faces: screen=light blue top, back=grey)
 static void BuildPhone(float w,float h,float d,std::vector<V>&v,std::vector<unsigned>&i){
     v.clear();i.clear();float hw=w*.5f,hh=h*.5f,hd=d*.5f;
-    // 8 corners
     v.push_back({-hw,-hh,-hd,.5f,.5f,.5f});v.push_back({hw,-hh,-hd,.5f,.5f,.5f});v.push_back({hw,hh,-hd,.5f,.5f,.5f});v.push_back({-hw,hh,-hd,.5f,.5f,.5f});
     v.push_back({-hw,-hh,hd,.5f,.6f,.9f});v.push_back({hw,-hh,hd,.5f,.6f,.9f});v.push_back({hw,hh,hd,.5f,.6f,.9f});v.push_back({-hw,hh,hd,.5f,.6f,.9f});
-    // indices (24 triangles: 6 faces * 2 triangles * 12 indices, drawn as tri soup)
     unsigned idx[]={0,1,2,0,2,3, 4,6,5,4,7,6, 0,4,5,0,5,1, 2,3,7,2,7,6, 1,5,6,1,6,2, 0,3,7,0,7,4};
     i.insert(i.end(),idx,idx+36);
+}
+
+// Front-camera notch: small black disc on the screen face (Z+ side), at top-center
+static void BuildNotch(float radius,int seg,std::vector<V>&v,std::vector<unsigned>&i){
+    v.clear();i.clear();
+    v.push_back({0,0,0,0,0,0});       // centre at local origin
+    for(int j=0;j<=seg;++j){float th=2*PI*float(j)/float(seg);v.push_back({radius*cosf(th),radius*sinf(th),0,0,0,0});}
+    for(int j=0;j<seg;++j){i.push_back(0);i.push_back(1u+j);i.push_back(1u+j+1);}
 }
 
 static void BuildGeo(){
@@ -95,15 +105,18 @@ static void BuildGeo(){
     // Axis
     v.clear();v.push_back({0,.005f,0,1,0,0});v.push_back({.5f,.005f,0,1,0,0});v.push_back({0,.005f,0,0,1,0});v.push_back({0,.505f,0,0,1,0});v.push_back({0,.005f,0,0,0,1});v.push_back({0,.005f,.5f,0,0,1});
     axisC=(int)v.size();glGenVertexArrays(1,&axisVAO);glGenBuffers(1,&axisVBO);glBindVertexArray(axisVAO);glBindBuffer(GL_ARRAY_BUFFER,axisVBO);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_STATIC_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,x));glEnableVertexAttribArray(0);glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,r));glEnableVertexAttribArray(1);glBindVertexArray(0);
-    // Sphere .06
+    // Sphere
     BuildSph(.06f,16,10,v,idx,1,1,1);
     glGenVertexArrays(1,&sphVAO);glGenBuffers(1,&sphVBO);glGenBuffers(1,&sphEBO);glBindVertexArray(sphVAO);glBindBuffer(GL_ARRAY_BUFFER,sphVBO);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_STATIC_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,sphEBO);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*sizeof(unsigned),idx.data(),GL_STATIC_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,x));glEnableVertexAttribArray(0);glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,r));glEnableVertexAttribArray(1);sphIC=(int)idx.size();glBindVertexArray(0);
-    // Cylinder 1.0 .05
+    // Cylinder
     BuildCyl(1,.05f,16,v,idx,.3f,.7f,.3f);
     glGenVertexArrays(1,&cylVAO);glGenBuffers(1,&cylVBO);glGenBuffers(1,&cylEBO);glBindVertexArray(cylVAO);glBindBuffer(GL_ARRAY_BUFFER,cylVBO);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_STATIC_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,cylEBO);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*sizeof(unsigned),idx.data(),GL_STATIC_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,x));glEnableVertexAttribArray(0);glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,r));glEnableVertexAttribArray(1);cylIC=(int)idx.size();glBindVertexArray(0);
-    // Phone .16 x .08 x .01
+    // Phone
     BuildPhone(.16f,.08f,.01f,v,idx);
     glGenVertexArrays(1,&phoneVAO);glGenBuffers(1,&phoneVBO);glGenBuffers(1,&phoneEBO);glBindVertexArray(phoneVAO);glBindBuffer(GL_ARRAY_BUFFER,phoneVBO);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_STATIC_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,phoneEBO);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*sizeof(unsigned),idx.data(),GL_STATIC_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,x));glEnableVertexAttribArray(0);glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,r));glEnableVertexAttribArray(1);phoneIC=(int)idx.size();glBindVertexArray(0);
+    // Notch (front camera dot, radius 0.012)
+    BuildNotch(.012f,12,v,idx);
+    glGenVertexArrays(1,&notchVAO);glGenBuffers(1,&notchVBO);glGenBuffers(1,&notchEBO);glBindVertexArray(notchVAO);glBindBuffer(GL_ARRAY_BUFFER,notchVBO);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(V),v.data(),GL_STATIC_DRAW);glBindBuffer(GL_ELEMENT_ARRAY_BUFFER,notchEBO);glBufferData(GL_ELEMENT_ARRAY_BUFFER,idx.size()*sizeof(unsigned),idx.data(),GL_STATIC_DRAW);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,x));glEnableVertexAttribArray(0);glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,sizeof(V),(void*)offsetof(V,r));glEnableVertexAttribArray(1);notchIC=(int)idx.size();glBindVertexArray(0);
 }
 
 static void DrwSph(const glm::mat4&vp,const glm::vec3&p,float,float,float){
@@ -117,12 +130,51 @@ static void DrwCyl(const glm::mat4&vp,const glm::vec3&a,const glm::vec3&b,float,
     glBindVertexArray(cylVAO);glDrawElements(GL_TRIANGLES,cylIC,GL_UNSIGNED_INT,0);
 }
 static void DrwPhone(const glm::mat4&vp,const glm::vec3&p,const glm::quat&q,float,float,float){
-    glm::mat4 m=vp*glm::translate(glm::mat4(1.f),p)*glm::mat4_cast(q)*glm::scale(glm::mat4(1.f),glm::vec3(1,1,-1)); // flip z for GL
-    GLint l=glGetUniformLocation(shaderP,"uMVP");glUniformMatrix4fv(l,1,GL_FALSE,glm::value_ptr(m));
+    glm::mat4 base=vp*glm::translate(glm::mat4(1.f),p)*glm::mat4_cast(q)*glm::scale(glm::mat4(1.f),glm::vec3(1,1,-1));
+    GLint l=glGetUniformLocation(shaderP,"uMVP");glUniformMatrix4fv(l,1,GL_FALSE,glm::value_ptr(base));
     glBindVertexArray(phoneVAO);glDrawElements(GL_TRIANGLES,phoneIC,GL_UNSIGNED_INT,0);
+    // Notch at top-center of screen face: local offset (+Z=screen, +Y=top)
+    glm::mat4 notchM=base*glm::translate(glm::mat4(1.f),glm::vec3(0,.034f,.0055f))*glm::scale(glm::mat4(1.f),glm::vec3(1,1,1));
+    glUniformMatrix4fv(l,1,GL_FALSE,glm::value_ptr(notchM));
+    glBindVertexArray(notchVAO);glDrawElements(GL_TRIANGLES,notchIC,GL_UNSIGNED_INT,0);
 }
 
-static void MB(GLFWwindow*,int b,int a,int){if(ImGui::GetIO().WantCaptureMouse)return;if(b==GLFW_MOUSE_BUTTON_LEFT){md=(a==GLFW_PRESS);if(md)glfwGetCursorPos(glfwGetCurrentContext(),&lmx,&lmy);}}
+// ─── Forward declarations for functions defined after MB ────────────────────
+static glm::mat4 Vw();
+static glm::mat4 Pj();
+
+// ─── Ray-AABB intersection (slab test) ─────────────────────────────────────
+static bool HitAABB(const glm::vec3&ro,const glm::vec3&rd,const glm::vec3&bmin,const glm::vec3&bmax,float&tmin){
+    float t1=(bmin.x-ro.x)/rd.x,t2=(bmax.x-ro.x)/rd.x,tn=std::min(t1,t2),tf=std::max(t1,t2);
+    float ty1=(bmin.y-ro.y)/rd.y,ty2=(bmax.y-ro.y)/rd.y;tn=std::max(tn,std::min(ty1,ty2));tf=std::min(tf,std::max(ty1,ty2));
+    float tz1=(bmin.z-ro.z)/rd.z,tz2=(bmax.z-ro.z)/rd.z;tn=std::max(tn,std::min(tz1,tz2));tf=std::min(tf,std::max(tz1,tz2));
+    if(tn<=tf&&tf>0){tmin=tn;return true;}return false;
+}
+
+static void MB(GLFWwindow*w,int b,int a,int mods){
+    if(ImGui::GetIO().WantCaptureMouse)return;
+    if(b==GLFW_MOUSE_BUTTON_LEFT&&a==GLFW_PRESS){
+        // Ray from mouse NDC
+        double mx,my;glfwGetCursorPos(w,&mx,&my);
+        float ndcx=2.f*float(mx)/float(WIN_W)-1.f;
+        float ndcy=1.f-2.f*float(my)/float(WIN_H);
+        glm::mat4 invVP=glm::inverse(Pj()*Vw());
+        glm::vec4 rn=invVP*glm::vec4(ndcx,ndcy,.5f,1.f);rn/=rn.w;
+        glm::vec4 rf=invVP*glm::vec4(ndcx,ndcy,1.f,1.f);rf/=rf.w;
+        glm::vec3 ro=glm::vec3(rn),rd=glm::normalize(glm::vec3(rf)-ro);
+
+        float bestT=1e9f;int hit=-1;
+        for(int d=0;d<5;++d){
+            float hs=.08f; // phone half-size for AABB
+            glm::vec3 p=phoneWorldPos[d];
+            glm::vec3 bmin=p-glm::vec3(hs),bmax=p+glm::vec3(hs);
+            float t;if(HitAABB(ro,rd,bmin,bmax,t)&&t<bestT){bestT=t;hit=d;}
+        }
+        selDev=hit;
+        if(selDev<0){md=true;glfwGetCursorPos(w,&lmx,&lmy);} // no hit → orbit
+    }
+    if(b==GLFW_MOUSE_BUTTON_LEFT&&a==GLFW_RELEASE){md=false;if(selDev>=0)selDev=-1;}
+}
 static void CP(GLFWwindow*,double x,double y){if(!md)return;double dx=x-lmx,dy=y-lmy;lmx=x;lmy=y;camY+=float(dx*.3);camP+=float(dy*.3);if(camP>89)camP=89;else if(camP<-89)camP=-89;}
 static void SC(GLFWwindow*,double,double yo){if(ImGui::GetIO().WantCaptureMouse)return;camD-=float(yo*.3);if(camD<.5f)camD=.5f;if(camD>20)camD=20;}
 static glm::mat4 Vw(){float yr=glm::radians(camY),pr=glm::radians(camP);glm::vec3 e;e.x=camT.x+camD*cosf(pr)*sinf(yr);e.y=camT.y+camD*sinf(pr);e.z=camT.z+camD*cosf(pr)*cosf(yr);return glm::lookAt(e,camT,glm::vec3(0,1,0));}
@@ -134,8 +186,7 @@ static void AxRow(const char*lbl,int d,int ax,const ImVec4&col){
     snprintf(tag,sizeof(tag),"##g%da%d",d,ax);ImGui::Combo(tag,&sgn[d][ax],kSgn,2);
 }
 
-// ─── IK solver ──────────────────────────────────────────────────────────────
-struct Joint {glm::vec3 pos; glm::quat rot; const char*name;};
+struct Joint {glm::vec3 pos; glm::quat rot;};
 static void SolveLeg(const glm::vec3&hip,glm::quat qTh,glm::quat qSh,Joint&knee,Joint&ankle){
     glm::vec3 dn(0,-1,0);glm::vec3 td=glm::vec3(glm::mat4_cast(qTh)*glm::vec4(dn,0));knee.pos=hip+td*TH_L;knee.rot=qTh;
     glm::vec3 sd=glm::vec3(glm::mat4_cast(qSh)*glm::vec4(dn,0));ankle.pos=knee.pos+sd*SH_L;ankle.rot=qSh;
@@ -166,55 +217,75 @@ in vec3 vC;out vec4 fC;void main(){fC=vec4(vC,1);})";
 
     while(!glfwWindowShouldClose(w)){frm++;glfwPollEvents();
 
-        // Read raw quaternions
         float rq[5][4]={{qX0.load(),qY0.load(),qZ0.load(),qW0.load()},{qX1.load(),qY1.load(),qZ1.load(),qW1.load()},{qX2.load(),qY2.load(),qZ2.load(),qW2.load()},{qX3.load(),qY3.load(),qZ3.load(),qW3.load()},{qX4.load(),qY4.load(),qZ4.load(),qW4.load()}};
         uint64_t pk[5]={pkt0.load(),pkt1.load(),pkt2.load(),pkt3.load(),pkt4.load()};
         for(int i=0;i<5;++i){rq[i][3]=std::clamp(rq[i][3],-1.f,1.f);if(pk[i]>0)hasData[i]=true;}
 
-        // Build calibrated quaternions
-        glm::quat q[5];for(int i=0;i<5;++i){q[i]=BuildQuat(i,rq[i][0],rq[i][1],rq[i][2],rq[i][3]);rawQ[i][0]=rq[i][0];rawQ[i][1]=rq[i][1];rawQ[i][2]=rq[i][2];rawQ[i][3]=rq[i][3];}
+        glm::quat q[5];for(int i=0;i<5;++i){q[i]=BuildQuat(i,rq[i][0],rq[i][1],rq[i][2],rq[i][3]);}
 
-        // Packet stats
         uint64_t ps[5];for(int i=0;i<5;++i){ps[i]=pk[i]-lp[i];if(frm%60==0)lp[i]=pk[i];}
 
-        // Hips root
         glm::vec3 hip(0,1.0f,0);
-        // Left leg
-        glm::vec3 lhip=hip+glm::vec3(-HIP_W,0,0);
-        glm::vec3 rhip=hip+glm::vec3(HIP_W,0,0);
+        glm::vec3 lhip=hip+glm::vec3(-HIP_W,0,0), rhip=hip+glm::vec3(HIP_W,0,0);
         Joint lknee,lankle,rknee,rankle;
         SolveLeg(lhip,q[1],q[3],lknee,lankle);
         SolveLeg(rhip,q[2],q[4],rknee,rankle);
 
-        // Render
+        // Store phone world positions for raycasting
+        phoneWorldPos[0]=hip+glm::vec3(0,.15f,0);
+        phoneWorldPos[1]=lknee.pos+glm::vec3(-.1f,.05f,0);
+        phoneWorldPos[2]=rknee.pos+glm::vec3(.1f,.05f,0);
+        phoneWorldPos[3]=lankle.pos+glm::vec3(-.1f,.05f,0);
+        phoneWorldPos[4]=rankle.pos+glm::vec3(.1f,.05f,0);
+        for(int i=0;i<5;++i)phoneWorldQuat[i]=q[i];
+
+        // Render 3D
         glClearColor(.12f,.12f,.14f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);glEnable(GL_DEPTH_TEST);
         glm::mat4 vp=Pj()*Vw();glUseProgram(shaderP);
         GLint ml=glGetUniformLocation(shaderP,"uMVP");glUniformMatrix4fv(ml,1,GL_FALSE,glm::value_ptr(vp));
         glBindVertexArray(gridVAO);glDrawArrays(GL_LINES,0,gridC);glBindVertexArray(axisVAO);glDrawArrays(GL_LINES,0,axisC);
 
-        // Hip sphere
-        DrwSph(vp,hip,1,1,1);
-        // Pelvis bar
-        DrwCyl(vp,lhip,rhip,.6f,.6f,.6f);
-
-        // Left leg (thigh → shin IK chain)
+        DrwSph(vp,hip,1,1,1); DrwCyl(vp,lhip,rhip,.6f,.6f,.6f);
         DrwSph(vp,lhip,.8f,.8f,1); DrwCyl(vp,lhip,lknee.pos,.3f,.8f,.3f); DrwSph(vp,lknee.pos,1,1,0); DrwCyl(vp,lknee.pos,lankle.pos,.3f,.5f,.9f); DrwSph(vp,lankle.pos,0,1,1);
-        // Right leg (thigh → shin IK chain)
         DrwSph(vp,rhip,.8f,.8f,1); DrwCyl(vp,rhip,rknee.pos,.3f,.8f,.3f); DrwSph(vp,rknee.pos,1,1,0); DrwCyl(vp,rknee.pos,rankle.pos,.3f,.5f,.9f); DrwSph(vp,rankle.pos,0,1,1);
 
-        // Virtual phones at each joint (offset slightly)
-        DrwPhone(vp,hip+glm::vec3(0,.15f,0),q[0],.4f,.4f,.9f);     // hips phone
-        DrwPhone(vp,lknee.pos+glm::vec3(-.1f,.05f,0),q[1],.3f,.9f,.3f); // L thigh phone
-        DrwPhone(vp,rknee.pos+glm::vec3(.1f,.05f,0),q[2],.9f,.5f,.3f);  // R thigh phone
-        DrwPhone(vp,lankle.pos+glm::vec3(-.1f,.05f,0),q[3],.4f,.6f,1);  // L shin phone
-        DrwPhone(vp,rankle.pos+glm::vec3(.1f,.05f,0),q[4],.9f,.3f,.6f); // R shin phone
+        // Virtual phones (with notch)
+        DrwPhone(vp,phoneWorldPos[0],q[0],.4f,.4f,.9f);
+        DrwPhone(vp,phoneWorldPos[1],q[1],.3f,.9f,.3f);
+        DrwPhone(vp,phoneWorldPos[2],q[2],.9f,.5f,.3f);
+        DrwPhone(vp,phoneWorldPos[3],q[3],.4f,.6f,1);
+        DrwPhone(vp,phoneWorldPos[4],q[4],.9f,.3f,.6f);
 
         glBindVertexArray(0);glUseProgram(0);
 
-        // ── ImGui ──────────────────────────────────────────────────────────
+        // ImGui
         ImGui_ImplOpenGL3_NewFrame();ImGui_ImplGlfw_NewFrame();ImGui::NewFrame();
 
-        // Axis panels for each device stacked top-right
+        // Selection popup near mouse cursor
+        if(selDev>=0){
+            double pmx,pmy;glfwGetCursorPos(w,&pmx,&pmy);
+            ImGui::SetNextWindowPos(ImVec2((float)pmx+15,(float)pmy+10),ImGuiCond_Always);
+            ImGui::SetNextWindowBgAlpha(.75f);
+            ImGui::Begin("Device##sel",0,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_AlwaysAutoResize|ImGuiWindowFlags_NoMove);
+            ImGui::TextColored(ImVec4(1,1,.4f,1),"%s [%d]",devNames[selDev],selDev);
+            ImGui::Separator();
+            ImGui::Text("Axis Quick Map:");
+            if(ImGui::Button("Invert X",ImVec2(80,22))){sgn[selDev][0]=-sgn[selDev][0];}
+            ImGui::SameLine();
+            if(ImGui::Button("Invert Y",ImVec2(80,22))){sgn[selDev][1]=-sgn[selDev][1];}
+            if(ImGui::Button("Invert Z",ImVec2(80,22))){sgn[selDev][2]=-sgn[selDev][2];}
+            ImGui::SameLine();
+            if(ImGui::Button("Swap Y/Z",ImVec2(80,22))){int t=src[selDev][1];src[selDev][1]=src[selDev][2];src[selDev][2]=t;}
+            if(ImGui::Button("Rotate 90 X",ImVec2(80,22))){int t=src[selDev][1];src[selDev][1]=src[selDev][2];src[selDev][2]=t;sgn[selDev][2]=-sgn[selDev][2];}
+            ImGui::SameLine();
+            if(ImGui::Button("Rotate 90 Y",ImVec2(80,22))){int t=src[selDev][0];src[selDev][0]=src[selDev][2];src[selDev][2]=t;sgn[selDev][0]=-sgn[selDev][0];}
+            if(ImGui::Button("Reset Axes",ImVec2(160,22))){src[selDev][0]=0;src[selDev][1]=1;src[selDev][2]=2;sgn[selDev][0]=1;sgn[selDev][1]=1;sgn[selDev][2]=1;}
+            ImGui::Separator();
+            ImGui::Text("Calibrated q: %.3f %.3f %.3f %.3f",q[selDev].x,q[selDev].y,q[selDev].z,q[selDev].w);
+            ImGui::End();
+        }
+
+        // Axis panels
         static const ImVec4 cols5[5]={{1,.6f,.6f,1},{.4f,1,.4f,1},{1,.8f,.4f,1},{.4f,.6f,1,1},{1,.4f,1,1}};
         for(int d=0;d<5;++d){
             ImGui::SetNextWindowPos(ImVec2(float(WIN_W)-250,10+d*155.f),ImGuiCond_Always);
@@ -227,7 +298,7 @@ in vec3 vC;out vec4 fC;void main(){fC=vec4(vC,1);})";
             ImGui::End();
         }
 
-        // HUD (top-left)
+        // HUD
         ImGui::SetNextWindowPos(ImVec2(10,10),ImGuiCond_Always);ImGui::SetNextWindowBgAlpha(.5f);
         ImGui::Begin("HUD",0,ImGuiWindowFlags_NoTitleBar|ImGuiWindowFlags_NoResize|ImGuiWindowFlags_NoMove|ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::Text("Frankentracker - Full Skeleton");ImGui::Separator();
@@ -244,7 +315,7 @@ in vec3 vC;out vec4 fC;void main(){fC=vec4(vC,1);})";
             }
             std::cout<<"[CALIBRATE] All 5 offsets captured.\n";
         }
-        ImGui::Separator();ImGui::TextColored(ImVec4(.5f,.5f,.5f,1),"L-drag:orbit | Scr:zoom | ESC:quit");
+        ImGui::Separator();ImGui::TextColored(ImVec4(.5f,.5f,.5f,1),"Click phone to map | L-drag:orbit | ESC:quit");
         ImGui::End();
 
         ImGui::Render();ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());glfwSwapBuffers(w);
@@ -254,7 +325,7 @@ in vec3 vC;out vec4 fC;void main(){fC=vec4(vC,1);})";
 
     std::cout<<"[MAIN] Shutting down...\n";
     ImGui_ImplOpenGL3_Shutdown();ImGui_ImplGlfw_Shutdown();ImGui::DestroyContext();
-    glDeleteProgram(shaderP);glDeleteVertexArrays(1,&gridVAO);glDeleteBuffers(1,&gridVBO);glDeleteVertexArrays(1,&axisVAO);glDeleteBuffers(1,&axisVBO);glDeleteVertexArrays(1,&sphVAO);glDeleteBuffers(1,&sphVBO);glDeleteBuffers(1,&sphEBO);glDeleteVertexArrays(1,&cylVAO);glDeleteBuffers(1,&cylVBO);glDeleteBuffers(1,&cylEBO);glDeleteVertexArrays(1,&phoneVAO);glDeleteBuffers(1,&phoneVBO);glDeleteBuffers(1,&phoneEBO);
+    glDeleteProgram(shaderP);glDeleteVertexArrays(1,&gridVAO);glDeleteBuffers(1,&gridVBO);glDeleteVertexArrays(1,&axisVAO);glDeleteBuffers(1,&axisVBO);glDeleteVertexArrays(1,&sphVAO);glDeleteBuffers(1,&sphVBO);glDeleteBuffers(1,&sphEBO);glDeleteVertexArrays(1,&cylVAO);glDeleteBuffers(1,&cylVBO);glDeleteBuffers(1,&cylEBO);glDeleteVertexArrays(1,&phoneVAO);glDeleteBuffers(1,&phoneVBO);glDeleteBuffers(1,&phoneEBO);glDeleteVertexArrays(1,&notchVAO);glDeleteBuffers(1,&notchVBO);glDeleteBuffers(1,&notchEBO);
     glfwDestroyWindow(w);glfwTerminate();
     running.store(false);t0.join();t1.join();t2.join();t3.join();t4.join();
     return 0;
